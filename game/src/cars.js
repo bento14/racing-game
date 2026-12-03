@@ -1,8 +1,11 @@
-// Duskline GP — the cars: arcade physics with a drift feel, and the
-// rival drivers who chase the racing line, brake for corners, and keep
-// the pack honest with a little rubber-banding.
+// Solaris Ridge GP — the cars: arcade physics with a drift feel, the
+// rival drivers who chase the racing line, brake for corners and keep
+// the pack honest with rubber-banding, and the boost pads on the road.
 
-import { ROAD_HALF, FENCE_DIST, BOOST_TOP_BONUS, BOOST_DRAIN, BAND_BEHIND, BAND_AHEAD } from "./config.js";
+import {
+  ROAD_HALF, FENCE_DIST, BOOST_TOP_BONUS, BOOST_DRAIN, BOOST_REFILL,
+  BAND_BEHIND, BAND_AHEAD, PAD_KICK, PAD_REFILL,
+} from "./config.js";
 import { locateOnTrack, pointAhead, bendAhead, gridSpot } from "./track.js";
 
 const CAR_RADIUS = 26;
@@ -12,7 +15,7 @@ export function spawnCar(spec, circuit, slot, across, isPlayer) {
   return {
     name: spec.name,
     paint: spec.paint,
-    trim: spec.trim || "#222222",
+    trim: spec.trim || "#1c1c22",
     topSpeed: spec.topSpeed,
     baseTop: spec.topSpeed,
     accel: spec.accel,
@@ -27,6 +30,7 @@ export function spawnCar(spec, circuit, slot, across, isPlayer) {
     lat: 0,
     boost: 100,
     boosting: false,
+    padBoost: 0,
     sliding: false,
     scraping: false,
     dusty: false,
@@ -37,10 +41,12 @@ export function spawnCar(spec, circuit, slot, across, isPlayer) {
     lap: 1,
     finished: false,
     finishTime: 0,
+    padFlash: 0,
     wrongWay: 0,
     wobble: Math.random() * Math.PI * 2,
     lane: across,
     lastDelta: 0,
+    lastPad: -1,
   };
 }
 
@@ -49,14 +55,16 @@ export function stepCar(car, drive, dt, circuit) {
   const boosting = drive.boost && car.boost > 1 && car.speed > 60;
   car.boosting = boosting;
   if (boosting) car.boost = Math.max(0, car.boost - BOOST_DRAIN * dt);
-  else car.boost = Math.min(100, car.boost + 7 * dt);
+  else car.boost = Math.min(100, car.boost + BOOST_REFILL * dt);
+  if (car.padBoost > 0) car.padBoost = Math.max(0, car.padBoost - dt);
 
-  const ceiling = car.topSpeed + (boosting ? BOOST_TOP_BONUS : 0);
+  const ceiling =
+    car.topSpeed + (boosting ? BOOST_TOP_BONUS : 0) + (car.padBoost > 0 ? PAD_KICK : 0);
   if (drive.throttle > 0) {
     car.speed += car.accel * (boosting ? 1.35 : 1) * drive.throttle * dt;
   }
   if (drive.brake > 0) {
-    car.speed -= 620 * drive.brake * dt;
+    car.speed -= 640 * drive.brake * dt;
   }
   // Drag grows with speed; reversing is slow and capped.
   car.speed -= car.speed * 0.22 * dt + Math.sign(car.speed) * 26 * dt * (car.speed !== 0 ? 1 : 0);
@@ -64,7 +72,8 @@ export function stepCar(car, drive, dt, circuit) {
 
   // Steering bites less the faster you go, more the grippier the car.
   const spd = Math.abs(car.speed);
-  const turnRate = 2.35 * car.steer * Math.min(1, spd / 240 + 0.25) * (1 - Math.min(0.45, spd / ceiling * 0.5));
+  const turnRate =
+    2.4 * car.steer * Math.min(1, spd / 240 + 0.25) * (1 - Math.min(0.45, (spd / ceiling) * 0.5));
   car.angle += drive.steer * turnRate * dt * Math.sign(car.speed || 1);
 
   // Lateral slide: hard steering at speed builds it, grip bleeds it off.
@@ -77,8 +86,8 @@ export function stepCar(car, drive, dt, circuit) {
   const fy = Math.sin(car.angle);
   const nx = -fy;
   const ny = fx;
-  let vx = fx * car.speed + nx * car.lat;
-  let vy = fy * car.speed + ny * car.lat;
+  const vx = fx * car.speed + nx * car.lat;
+  const vy = fy * car.speed + ny * car.lat;
 
   // Where are we relative to the ribbon?
   const loc = locateOnTrack(circuit, car.x, car.y, car.index);
@@ -94,6 +103,23 @@ export function stepCar(car, drive, dt, circuit) {
 
   car.x += vx * dt;
   car.y += vy * dt;
+
+  // Boost pads: crossing one fires a kick and refills the nitro meter.
+  // A pad only fires again once the car has driven well clear of it,
+  // so it pays once per lap, never twice in a row.
+  for (let p = 0; p < circuit.pads.length; p++) {
+    const pad = circuit.pads[p];
+    const d = Math.abs(car.dist - pad.dist);
+    const wrapped = Math.min(d, circuit.length - d);
+    if (car.lastPad === p && wrapped > 300) car.lastPad = -1;
+    if (wrapped < 60 && car.lastPad !== p) {
+      car.lastPad = p;
+      car.padBoost = 1.1;
+      car.boost = Math.min(100, car.boost + PAD_REFILL);
+      car.padFlash = 1;
+    }
+  }
+  if (car.padFlash > 0) car.padFlash -= dt * 2;
 
   // The fence: clamp back onto the verge, bleed speed, throw sparks.
   const loc2 = locateOnTrack(circuit, car.x, car.y, car.index);
