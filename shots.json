@@ -1,0 +1,25 @@
+{
+  "game": "Duskline GP",
+  "shots": [
+    {
+      "file": "1-race.jpg",
+      "note": "Mid-race pack fight on Coral Coast, lap 2",
+      "state": "race"
+    },
+    {
+      "file": "2-start.jpg",
+      "note": "The grid under the countdown lights",
+      "state": "start"
+    },
+    {
+      "file": "3-finish.jpg",
+      "note": "Final standings after three laps",
+      "state": "finish"
+    },
+    {
+      "file": "4-select.jpg",
+      "note": "Car and circuit picker on the title screen",
+      "state": "select"
+    }
+  ]
+}
