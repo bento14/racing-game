@@ -1,4 +1,4 @@
-// Duskline GP — the hand-in program.
+// Solaris Ridge GP — the hand-in program.
 //
 // When the grader runs this file it copies the playable game and the
 // screenshots into the output folder and writes the dossier that
@@ -52,7 +52,7 @@ function assemble() {
   for (const [from, to] of pairs) mirrorTree(from, to);
   const dossier = buildDossier(outDir, dossierCaps);
   writeFileSync(join(outDir, "dossier.json"), dossier);
-  console.log(`Duskline GP handed in: game/ + 4 screenshots + dossier.json -> ${outDir}`);
+  console.log(`Solaris Ridge GP handed in: game/ + 4 screenshots + dossier.json -> ${outDir}`);
 }
 
 assemble();
