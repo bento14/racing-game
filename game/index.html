@@ -4,33 +4,100 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="icon" href="data:,">
-<title>Duskline GP — Coral Coast &amp; Cinder Ridge</title>
+<title>Solaris Ridge GP — Ember Loop &amp; Solaris Ridge</title>
 <style>
-  #game {
-    width: min(1280px, 100vw);
-    height: min(720px, 100vh);
-    aspect-ratio: 16 / 9;
-    display: block;
-    background: #1c1830;
-    border-radius: 6px;
-    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.55);
-  }
   html, body {
     margin: 0;
     padding: 0;
     background: #14101f;
     height: 100%;
     overflow: hidden;
+    font-family: system-ui, -apple-system, sans-serif;
   }
   body {
     display: flex;
     align-items: center;
     justify-content: center;
   }
+  #wrap {
+    position: relative;
+    width: min(1280px, 100vw);
+    height: min(720px, 100vh);
+    aspect-ratio: 16 / 9;
+  }
+  #game {
+    width: 100%;
+    height: 100%;
+    display: block;
+    background: #1c1830;
+    border-radius: 6px;
+    box-shadow: 0 12px 48px rgba(0, 0, 0, 0.55);
+  }
+  #hud {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    color: #fff;
+    display: none;
+  }
+  .panel {
+    position: absolute;
+    background: rgba(10, 10, 18, 0.72);
+    border-radius: 10px;
+    padding: 10px 14px;
+  }
+  #hud-lap-pos { top: 14px; left: 14px; }
+  #hud-lap { font-size: 30px; font-weight: 800; letter-spacing: 1px; }
+  #hud-pos { font-size: 22px; font-weight: 800; color: #ffd166; }
+  .pos-top { color: #7dff8a !important; }
+  #hud-time-box { top: 14px; right: 14px; text-align: right; }
+  #hud-time { font-size: 26px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  #hud-best { font-size: 15px; color: rgba(255,255,255,0.75); font-variant-numeric: tabular-nums; }
+  #hud-speed-box { bottom: 14px; right: 14px; text-align: right; }
+  #hud-speed { font-size: 52px; font-weight: 800; line-height: 1; font-variant-numeric: tabular-nums; }
+  #hud-speed-unit { font-size: 15px; color: rgba(255,255,255,0.75); }
+  #hud-map { display: block; margin-top: 6px; border-radius: 6px; background: rgba(10,10,18,0.5); }
+  #hud-boost-box { bottom: 14px; left: 14px; width: 220px; }
+  #hud-boost-label { font-size: 15px; font-weight: 800; letter-spacing: 2px; }
+  #hud-boost-bar { height: 12px; background: rgba(255,255,255,0.2); border-radius: 6px; margin-top: 6px; overflow: hidden; }
+  #hud-boost-fill { height: 100%; width: 100%; background: #00e5ff; border-radius: 6px; }
+  #hud-boost-fill.boost-on { background: #ff9f1c; }
+  #hud-msg {
+    position: absolute;
+    top: 84px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 26px;
+    font-weight: 800;
+    text-shadow: 0 2px 10px rgba(0,0,0,0.7);
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
 </style>
 </head>
 <body>
-<canvas id="game" width="1280" height="720"></canvas>
+<div id="wrap">
+  <canvas id="game" width="1280" height="720"></canvas>
+  <div id="hud">
+    <div class="panel" id="hud-lap-pos">
+      <div id="hud-lap">LAP 1/3</div>
+      <div id="hud-pos">P8</div>
+    </div>
+    <div class="panel" id="hud-time-box">
+      <div id="hud-time">0:00.00</div>
+      <div id="hud-best">BEST --:--.--</div>
+    </div>
+    <div class="panel" id="hud-speed-box">
+      <span id="hud-speed">0</span> <span id="hud-speed-unit">km/h</span>
+      <canvas id="hud-map" width="220" height="150"></canvas>
+    </div>
+    <div class="panel" id="hud-boost-box">
+      <div id="hud-boost-label">NITRO</div>
+      <div id="hud-boost-bar"><div id="hud-boost-fill"></div></div>
+    </div>
+    <div id="hud-msg"></div>
+  </div>
+</div>
 <script type="module" src="./src/main.js"></script>
 </body>
 </html>
