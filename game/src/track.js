@@ -1,6 +1,7 @@
-// Duskline GP — the circuit itself: a smooth closed loop built from the
+// Solaris Ridge GP — the circuit: a smooth closed loop built from the
 // designer's control points, plus everything a car needs to know where
-// it is on that loop: progress, curvature, and distance from the middle.
+// it is on that loop: progress, curvature, distance from the middle,
+// and the boost pads painted on the road.
 
 import { makeRng, range } from "./rng.js";
 
@@ -60,6 +61,12 @@ export function buildCircuit(def) {
     while (dh < -Math.PI) dh += Math.PI * 2;
     bend[i] = dh;
   }
+  // Three boost pads, spread around the loop on the straights: one just
+  // after the start line, one mid-lap, one before the final corner.
+  const pads = [0.06, 0.42, 0.78].map((f) => {
+    const index = Math.floor(f * count) % count;
+    return { index, dist: dist[index], hit: 0 };
+  });
   return {
     def,
     centre,
@@ -68,6 +75,7 @@ export function buildCircuit(def) {
     length,
     heading,
     bend,
+    pads,
     scenery: scatterScenery(def, centre),
   };
 }
@@ -87,21 +95,21 @@ function trackBounds(centre) {
   return { minX, minY, maxX, maxY };
 }
 
-// Scatter trees, rocks and crowd dots clear of the ribbon. Seeded, so a
-// circuit always grows the same scenery.
+// Scatter trees, rocks, tyre stacks and crowd dots clear of the ribbon.
+// Seeded, so a circuit always grows the same scenery.
 function scatterScenery(def, centre) {
   const rng = makeRng(def.seed);
   const items = [];
   const box = trackBounds(centre);
-  const kinds = ["palm", "palm", "rock", "bush", "crowd"];
-  for (let i = 0; i < 260; i++) {
-    const x = range(rng, box.minX - 260, box.maxX + 260);
-    const y = range(rng, box.minY - 260, box.maxY + 260);
+  const kinds = ["tree", "tree", "tree", "rock", "bush", "crowd", "tyres"];
+  for (let i = 0; i < 300; i++) {
+    const x = range(rng, box.minX - 280, box.maxX + 280);
+    const y = range(rng, box.minY - 280, box.maxY + 280);
     let clear = true;
     for (let s = 0; s < centre.length; s += 6) {
       const dx = x - centre[s][0];
       const dy = y - centre[s][1];
-      if (dx * dx + dy * dy < 150 * 150) {
+      if (dx * dx + dy * dy < 155 * 155) {
         clear = false;
         break;
       }
@@ -111,7 +119,7 @@ function scatterScenery(def, centre) {
       x,
       y,
       kind: kinds[Math.floor(rng() * kinds.length)],
-      size: range(rng, 0.7, 1.4),
+      size: range(rng, 0.7, 1.5),
       spin: range(rng, 0, Math.PI * 2),
     });
   }
@@ -175,7 +183,7 @@ export function bendAhead(circuit, index, metres) {
 // behind the start line the slot sits, so the car can start its distance
 // count below zero and cross the line into lap one.
 export function gridSpot(circuit, slot, across) {
-  const back = 52 + slot * 58;
+  const back = 54 + slot * 56;
   const idx = (circuit.count - Math.round((back / circuit.length) * circuit.count)) % circuit.count;
   const c = circuit.centre[(idx + circuit.count) % circuit.count];
   const h = circuit.heading[(idx + circuit.count) % circuit.count];
