@@ -1,6 +1,6 @@
-// Duskline GP — the race director: game states, the frame loop, lap
-// timing, particles and skid marks, and the bridge between the menus
-// and the driving. The world object is what the renderer draws.
+// Solaris Ridge GP — the race director: game states, the frame loop,
+// lap timing, particles and skid marks, and the bridge between the
+// menus and the driving. The world object is what the renderer draws.
 
 import {
   VIEW_W, VIEW_H, CAR_ROSTER, RIVALS, CIRCUITS, LAPS_TO_WIN,
@@ -11,6 +11,7 @@ import { spawnCar, stepCar, advanceDistance, driveAI, collideCars, rankField } f
 import { makeInput } from "./input.js";
 import { makeAudio } from "./audio.js";
 import { makeRenderer, formatTime } from "./render.js";
+import { makeHud } from "./hud.js";
 import { buildShot } from "./shots.js";
 
 const canvas = document.getElementById("game");
@@ -20,6 +21,7 @@ canvas.height = VIEW_H;
 const input = makeInput(canvas);
 const audio = makeAudio();
 const renderer = makeRenderer(canvas);
+const hud = makeHud();
 
 const world = {
   mode: "title",
@@ -43,7 +45,7 @@ const world = {
   skids: [],
   standings: [],
   playerFinished: false,
-  position: 6,
+  position: 8,
   speedKmh: 0,
   mouseX: 0,
   mouseY: 0,
@@ -80,7 +82,7 @@ function spawnParticles(car, dt) {
     });
     audio.scrape();
   }
-  if (car.boosting) {
+  if (car.boosting || car.padBoost > 0) {
     world.particles.push({
       kind: "flame", x: car.x - Math.cos(car.angle) * 26, y: car.y - Math.sin(car.angle) * 26,
       vx: -Math.cos(car.angle) * 60, vy: -Math.sin(car.angle) * 60,
@@ -128,18 +130,19 @@ world.beginRace = function (trackIdx, carIdx) {
   world.lastBeep = -1;
   world.standings = [];
   world.playerFinished = false;
-  const lanes = [-38, 38, -38, 38, -38, 38];
+  const lanes = [-40, 40, -40, 40, -40, 40, -40, 40];
   RIVALS.forEach((spec, i) => {
     world.cars.push(spawnCar(spec, world.circuit, i, lanes[i], false));
   });
   // The player starts at the back of the grid and fights forward.
-  const player = spawnCar(CAR_ROSTER[carIdx], world.circuit, 5, lanes[5], true);
+  const player = spawnCar(CAR_ROSTER[carIdx], world.circuit, 7, lanes[7], true);
   world.player = player;
   world.cars.push(player);
-  world.position = 6;
+  world.position = 8;
   world.speedKmh = 0;
   world.mode = "countdown";
   showBanner("", 0);
+  hud.show(true);
 };
 
 // The player's keys, turned into a drive command for one physics step.
@@ -154,6 +157,7 @@ function playerDrive(car) {
   if (input.down && car.speed < 5) drive.throttle = 0;
   return drive;
 }
+
 world.tickRace = function (dt, autopilot) {
   if (world.mode === "countdown") {
     world.countT += dt;
@@ -198,9 +202,14 @@ world.tickRace = function (dt, autopilot) {
     }
   }
   collideCars(world.cars);
+  // A boost pad just fired for the player: play its chirp once.
+  const p = world.player;
+  if (p.padFlash > 0.9) {
+    audio.pad();
+    p.padFlash = 0.9;
+  }
   // Lap timing for the player only: record a lap exactly once, when the
   // lap number itself changes, never again while the lap runs on.
-  const p = world.player;
   if (p.lap > world.lapRecorded) {
     const lapTime = world.raceTime - world.lapStart;
     if (lapTime > 5 && lapTime < 600) {
@@ -234,8 +243,10 @@ world.finishRace = function () {
     if (car.finished) {
       timeText = formatTime(car.finishTime);
     } else {
+      // Gap in seconds at a typical racing speed, so the gaps always
+      // read in the same order as the positions above them.
       const remain = Math.max(0, total - car.dist);
-      const gap = remain / Math.max(220, Math.abs(car.speed) || 420);
+      const gap = remain / 480;
       timeText = `+${gap.toFixed(2)}s behind`;
     }
     return { car, timeText };
@@ -243,6 +254,7 @@ world.finishRace = function () {
   world.position = order.indexOf(world.player) + 1;
   world.mode = "finished";
   audio.idle();
+  hud.show(false);
 };
 
 // ---- Menus ---------------------------------------------------------------
@@ -337,6 +349,7 @@ function frame(now) {
     world.tickRace(dt, false);
   }
   renderer.draw(world);
+  if (world.mode === "countdown" || world.mode === "racing") hud.update(world);
   requestAnimationFrame(frame);
 }
 
@@ -347,7 +360,11 @@ if (shot) {
   world.beginRace(0, 0);
   buildShot(world, shot);
   renderer.draw(world);
+  if (shot !== "4" && shot !== "finish") {
+    hud.update(world);
+  }
   window.__shotReady = true;
 } else {
+  hud.show(false);
   requestAnimationFrame(frame);
 }
